@@ -5,7 +5,6 @@ from employees.models import EmployeeProfile
 from django.db.models import Q
 from django.http import JsonResponse, HttpResponse, FileResponse
 import os
-from django.views.decorators.csrf import csrf_exempt
 import json
 from .utils import create_file
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -15,10 +14,15 @@ import calendar
 
 
 
-# Create your views here.
+def is_hr(user):
+    return user.is_staff or user.groups.filter(name='RH').exists()
+
+
+@login_required
+@user_passes_test(is_hr)
 def liste_conges(request):
     if request.method == 'GET':
-        conges = Conge.objects.filter(employee_id=request.user.id)
+        conges = Conge.objects.filter(employee_profile__user=request.user)
         data = [
             {
                 'id': conge.id,
@@ -31,9 +35,11 @@ def liste_conges(request):
         ]
         return JsonResponse(data, safe=False)
 
+@login_required
+@user_passes_test(is_hr)
 def liste_conges_spe(request, employee_id):
     if request.method == 'GET':
-        conges = Conge.objects.filter(employee_id=employee_id)
+        conges = Conge.objects.filter(employee_profile_id=employee_id)
         data = [
             {
                 'id': conge.id,
@@ -46,7 +52,8 @@ def liste_conges_spe(request, employee_id):
         ]
         return JsonResponse(data, safe=False)
 
-@csrf_exempt
+@login_required
+@user_passes_test(is_hr)
 def modifier_conge(request, id):
     if request.method == "PUT":
         try:
@@ -80,9 +87,6 @@ def modifier_conge(request, id):
             return JsonResponse({"error": "JSON invalide"}, status=400)
 
 
-
-def is_hr(user):
-    return user.is_staff or user.groups.filter(name='RH').exists()
 
 @login_required
 @user_passes_test(is_hr)
@@ -124,18 +128,19 @@ def download_pay_slip_rh(request, fiche_id):
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
+@login_required
 @user_passes_test(is_hr)
 def list_pay_slips(request):
     employee_id = request.GET.get('employee_id')
     if employee_id:
-        fiches = ficheDePaie.objects.filter(employee_id=employee_id).order_by('-year', '-month')
+        fiches = ficheDePaie.objects.filter(employee_profile_id=employee_id).order_by('-year', '-month')
     else:
         fiches = ficheDePaie.objects.all().order_by('-year', '-id')
 
     data = [
         {
             'id': fiche.id,
-            'employee_id': fiche.employee_id,
+            'employee_id': fiche.employee_profile_id,
             'month': fiche.month,
             'year': fiche.year,
             'amount': str(fiche.amount),

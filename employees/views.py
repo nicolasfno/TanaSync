@@ -4,7 +4,6 @@ from rh.models import Conge, ficheDePaie
 # Import des helpers centralisés dans rh.views pour éviter la duplication
 from rh.views import _build_absences_context, _get_conge_type_label, MONTH_NAMES_FR
 from django.http import JsonResponse, HttpResponse, Http404, FileResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.views import LoginView
 import json
 import os
@@ -123,6 +122,7 @@ def home_employee(request):
     })
 
 
+@login_required
 def liste_conges(request):
     if request.method == 'GET':
         conges = Conge.objects.filter(employee_profile__user=request.user)
@@ -139,13 +139,14 @@ def liste_conges(request):
         return JsonResponse(data, safe=False)
 
 
-@csrf_exempt
+@login_required
 def demander_conge(request):
     """Endpoint JSON conservé pour compatibilité API existante."""
     if request.method == "POST":
         data = json.loads(request.body)
+        # Le congé est toujours créé pour l'utilisateur connecté, jamais pour un id envoyé par le client
         conge = Conge.objects.create(
-            employee_profile_id=data["employee_profile_id"],
+            employee_profile=request.user.employee_profile,
             start_date=data["start_date"],
             end_date=data["end_date"],
             reason=data.get("reason", "")
