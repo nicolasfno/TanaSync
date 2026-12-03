@@ -34,9 +34,10 @@ class Command(BaseCommand):
                     last_name=emp_data['last_name'],
                     password='password123'
                 )
-                EmployeeProfile.objects.create(
+                # Le profil est déjà créé par le signal post_save : on met juste le rôle à jour
+                EmployeeProfile.objects.update_or_create(
                     user=user,
-                    role=emp_data['role']
+                    defaults={'role': emp_data['role']}
                 )
                 created_count += 1
                 self.stdout.write(self.style.SUCCESS(f'✓ Créé: {emp_data["first_name"]} {emp_data["last_name"]}'))
